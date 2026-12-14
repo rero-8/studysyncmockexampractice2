@@ -76,6 +76,27 @@
       }
     }
 
+    @keyframes flamePulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.14); }
+    }
+
+    @keyframes rankFlash {
+      0% { background-color: rgba(245, 158, 11, 0.24); }
+      100% { background-color: transparent; }
+    }
+
+    @keyframes modalPopIn {
+      0% {
+        opacity: 0;
+        transform: translateY(12px) scale(0.97);
+      }
+      100% {
+        opacity: 1;
+        transform: translateY(0) scale(1);
+      }
+    }
+
     .animate-view {
       animation: fadeSlideUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
@@ -90,6 +111,19 @@
 
     .animate-float {
       animation: floatSlow 4s ease-in-out infinite;
+    }
+
+    .animate-flame {
+      display: inline-block;
+      animation: flamePulse 1.8s ease-in-out infinite;
+    }
+
+    .animate-rank-shift {
+      animation: rankFlash 1.2s ease-out;
+    }
+
+    .animate-modal {
+      animation: modalPopIn 0.26s cubic-bezier(0.16, 1, 0.3, 1) forwards;
     }
 
     /* Interactive Card Hover Transitions */
@@ -189,8 +223,20 @@
 
       <!-- Live Stats Pill -->
       <div class="flex items-center gap-2 sm:gap-3">
+        <button id="header-player-btn" type="button"
+          class="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 border border-indigo-200/80 text-indigo-900 text-xs font-bold transition"
+          title="Active Player Profile & Switcher">
+          <span>👤</span>
+          <span id="header-player-name">Set Name</span>
+        </button>
+        <button id="header-ranking-btn" type="button"
+          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shadow-xs"
+          title="Open Live Ranking Modal">
+          <span>🏆</span>
+          <span class="hidden sm:inline">Ranking</span>
+        </button>
         <div class="hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200/70 text-amber-800 text-xs font-bold" title="Current Answer Streak">
-          <span>🔥</span>
+          <span class="animate-flame">🔥</span>
           <span id="header-streak">0</span>
         </div>
         <div class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 border border-slate-200/80 text-slate-800 text-xs font-bold" title="Total Mastered Questions">
@@ -201,6 +247,80 @@
     </div>
   </header>
 
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2.5 max-w-sm w-[calc(100vw-2.5rem)] pointer-events-none" aria-live="polite"></div>
+
+  <!-- Name-Only Onboarding / Profile Switcher Modal -->
+  <div id="onboarding-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-slate-950/65 backdrop-blur-sm">
+    <div class="animate-modal w-full max-w-md rounded-3xl bg-white border border-slate-200 shadow-2xl overflow-hidden">
+      <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6">
+        <div class="flex items-center justify-between gap-2">
+          <span class="px-2.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-[11px] font-extrabold uppercase tracking-wider">
+            Live Ranking Profile
+          </span>
+          <button type="button" id="close-onboarding-btn" class="w-8 h-8 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-bold flex items-center justify-center transition" aria-label="Close modal">
+            ✕
+          </button>
+        </div>
+        <h2 id="onboarding-title" class="mt-3 text-2xl font-extrabold tracking-tight">Join the Live Ranking</h2>
+        <p id="onboarding-subtitle" class="mt-1 text-xs sm:text-sm text-slate-300">
+          Enter your name to start on the leaderboard at <span class="font-bold text-white">0 Score</span> and <span class="font-bold text-white">0 Streak</span>.
+        </p>
+      </div>
+
+      <form id="onboarding-form" class="p-6 space-y-4" novalidate>
+        <div>
+          <label for="onboard-name-input" class="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
+            Your Name <span class="text-rose-600">*</span>
+          </label>
+          <input id="onboard-name-input" type="text" maxlength="24" autocomplete="nickname" placeholder="Enter your name..."
+            class="w-full px-4 py-3 rounded-xl border border-slate-300 focus:outline-none focus:ring-2 focus:ring-indigo-500 text-sm font-semibold text-slate-900" />
+          <div class="flex items-center justify-between mt-1">
+            <p id="onboard-name-error" class="text-xs font-semibold text-rose-600 hidden"></p>
+            <span id="onboard-name-count" class="text-[11px] font-medium text-slate-400 ml-auto">0/24</span>
+          </div>
+        </div>
+
+        <div id="existing-profiles-section" class="pt-2 border-t border-slate-100 hidden">
+          <div class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-2">
+            Switch to an Existing Player on This Device:
+          </div>
+          <div id="existing-profiles-list" class="flex flex-wrap gap-2 max-h-28 overflow-y-auto"></div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-3">
+          <button type="button" id="cancel-onboarding-btn" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-bold transition">
+            Close
+          </button>
+          <button type="submit" id="submit-onboarding-btn"
+            class="flex-1 sm:flex-initial px-6 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs sm:text-sm font-extrabold shadow-md shadow-indigo-600/20 transition flex items-center justify-center gap-2">
+            <span>Join Ranking & Start</span>
+            <span>→</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Dedicated Ranking Modal -->
+  <div id="ranking-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-3 sm:p-6 bg-slate-950/65 backdrop-blur-sm">
+    <div class="animate-modal w-full max-w-5xl max-h-[90vh] overflow-y-auto reading-scroll rounded-3xl bg-white border border-slate-200 shadow-2xl">
+      <div class="sticky top-0 z-10 bg-slate-900 text-white px-6 py-4 flex items-center justify-between border-b border-white/10">
+        <div class="flex items-center gap-2.5">
+          <span class="text-xl">🏆</span>
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold tracking-tight">Live Online Ranking Board</h2>
+            <p class="text-[11px] text-slate-300">Real-time Score & Streak standings across players</p>
+          </div>
+        </div>
+        <button type="button" id="close-ranking-modal-btn" class="w-9 h-9 rounded-xl bg-white/10 hover:bg-white/20 text-white text-sm font-bold flex items-center justify-center transition" aria-label="Close ranking modal">
+          ✕
+        </button>
+      </div>
+      <div id="ranking-modal-body" class="p-4 sm:p-6"></div>
+    </div>
+  </div>
+
   <!-- MAIN VIEWPORT -->
   <main id="app-main" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
     <!-- Dynamic Views Render Here -->
@@ -210,12 +330,12 @@
   <footer class="border-t border-slate-200/80 bg-white py-5 mt-12">
     <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-slate-500">
       <p>Grade 11 StudySync Study & Assessment Platform • Unit 2 & Unit 3 Isolated Modules</p>
-      <p class="font-medium text-slate-600">Keyboard Shortcuts: <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-[11px]">A–D</kbd> or <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-[11px]">1–4</kbd> to answer • <kbd class="px-1.5 py-0.5 bg-slate-100 border border-slate-300 rounded text-[11px]">Enter</kbd> for next</p>
-    </div>
-  </footer>
-
-  <script>
+  <script type="module">
     "use strict";
+
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, getDoc, setDoc, onSnapshot, collection, getDocs, deleteDoc } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
 
     /* ============================================================================
        COMPLETE, VERIFIED STUDY BOOKLET DATABASE (STRICTLY SEPARATED BY UNIT)
@@ -1010,9 +1130,14 @@
     };
 
     /* ============================================================================
-       APPLICATION STATE & SAFE STORAGE MANAGEMENT
+       APPLICATION STATE, ONLINE FIREBASE RANKING & SAFE STORAGE MANAGEMENT
        ============================================================================ */
     const STORAGE_KEY = "studysync_g11_u2_u3_progress_v1";
+    const ACTIVE_PLAYER_STORAGE_KEY = "studysync_g11_active_player_v1";
+    const KNOWN_PLAYERS_STORAGE_KEY = "studysync_g11_known_players_v1";
+
+    // Strictly empty initial board: only real users who enter their name appear
+    const INITIAL_EMPTY_RANKINGS = [];
 
     const state = {
       view: "home", // 'home' | 'unit' | 'study' | 'quiz' | 'results'
@@ -1020,46 +1145,460 @@
       activeTextId: null,
       streak: 0,
       bestStreak: 0,
-      // masteredMap stores { [questionUniqueId]: true }
       masteredMap: {},
-      // quizBestScores stores { [`${textId}_${mode}`]: { score, total } }
       quizBestScores: {},
+      // Active Player & Online Ranking State
+      player: {
+        id: null,
+        name: "",
+        score: 0,
+        streak: 0
+      },
+      knownPlayers: [], // [{ id, name }]
+      leaderboard: [], // sorted ranking rows of real entrants only
+      leaderboardLoading: true,
+      leaderboardError: "",
+      leaderboardSearch: "",
+      leaderboardFilter: "all", // 'all' | 'top3' | 'activeStreak'
+      confirmResetLeaderboard: false,
+      previousRankMap: {},
+      recentRankShiftIds: {},
+      isMutatingRanking: false,
+      rankingModalOpen: false,
+      onboardingOpen: false,
+      onboardingMode: "first_visit", // 'first_visit' | 'switch_or_new'
       // Active Quiz Session State
       quiz: {
         unitId: null,
         textId: null,
-        mode: null, // 'wordbank' | 'complit' | 'context' | 'paired' | 'grammar' | 'mastery'
+        mode: null,
         modeTitle: "",
         questions: [],
         currentIndex: 0,
         selectedOption: null,
         answered: false,
         score: 0,
-        missed: [], // { question, userChoiceText, correctChoiceText, exp }
+        missed: [],
         shuffleEnabled: false,
         passageOpenMobile: true,
         grammarGuideOpen: true
       }
     };
 
+    // Firebase runtime handles (initialized safely with guards)
+    let firebaseReady = false;
+    let db = null;
+    let auth = null;
+    let currentAuthUser = null;
+    let leaderboardColRef = null;
+    let unsubscribeLeaderboard = null;
+    let mutationQueue = Promise.resolve();
+
+    function registerKnownPlayer(profile) {
+      if (!profile || !profile.id || !profile.name) return;
+      const cleanName = sanitizePlayerName(profile.name);
+      if (!cleanName) return;
+      const idx = state.knownPlayers.findIndex((p) => p.id === profile.id);
+      const entry = { id: profile.id, name: cleanName };
+      if (idx >= 0) {
+        state.knownPlayers[idx] = entry;
+      } else {
+        state.knownPlayers.push(entry);
+      }
+      try {
+        localStorage.setItem(KNOWN_PLAYERS_STORAGE_KEY, JSON.stringify(state.knownPlayers));
+      } catch (e) {}
+    }
+
+    function applySortedLeaderboard(rawEntries) {
+      const prevRanks = {};
+      state.leaderboard.forEach((row) => {
+        prevRanks[row.id] = row.rank;
+      });
+
+      const validEntries = (Array.isArray(rawEntries) ? rawEntries : [])
+        .map((item) => {
+          const cleanName = sanitizePlayerName(item && item.name);
+          if (!item || !item.id || !cleanName) return null;
+          return {
+            id: String(item.id),
+            name: cleanName,
+            score: parseNonNegativeInt(item.score, 0),
+            streak: parseNonNegativeInt(item.streak, 0),
+            updatedAt: Number(item.updatedAt) || 0
+          };
+        })
+        .filter(Boolean);
+
+      const sorted = sortRankingEntries(validEntries).map((row, idx) => ({
+        ...row,
+        rank: idx + 1
+      }));
+
+      const shiftedIds = {};
+      sorted.forEach((row) => {
+        if (prevRanks[row.id] !== undefined && prevRanks[row.id] !== row.rank) {
+          shiftedIds[row.id] = true;
+        }
+        if (row.id === state.player.id) {
+          state.player.score = row.score;
+          state.player.streak = row.streak;
+          state.streak = row.streak;
+          saveLocalPlayerSession();
+        }
+      });
+
+      state.previousRankMap = prevRanks;
+      state.recentRankShiftIds = shiftedIds;
+      state.leaderboard = sorted;
+      state.leaderboardLoading = false;
+
+      updateHeaderStats();
+      render();
+
+      if (Object.keys(shiftedIds).length > 0) {
+        setTimeout(() => {
+          state.recentRankShiftIds = {};
+        }, 1300);
+      }
+    }
+
+    async function enqueueRankingMutation(fn) {
+      state.isMutatingRanking = true;
+      updateHeaderStats();
+      const task = mutationQueue.then(async () => {
+        try {
+          return await fn();
+        } finally {
+          state.isMutatingRanking = false;
+          updateHeaderStats();
+        }
+      });
+      mutationQueue = task.catch(() => {});
+      return task;
+    }
+
+    async function upsertPlayerToOnlineRanking({ id, name, score = 0, streak = 0 }) {
+      const cleanName = sanitizePlayerName(name);
+      if (!cleanName) {
+        throw new Error("Player name cannot be empty.");
+      }
+
+      const safeId = id || `${slugifyPlayerId(cleanName)}_${Date.now().toString(36).slice(-4)}`;
+      const safeScore = parseNonNegativeInt(score, 0);
+      const safeStreak = parseNonNegativeInt(streak, 0);
+
+      state.player = {
+        id: safeId,
+        name: cleanName,
+        score: safeScore,
+        streak: safeStreak
+      };
+      state.streak = safeStreak;
+      if (safeStreak > state.bestStreak) {
+        state.bestStreak = safeStreak;
+        saveProgress();
+      }
+      registerKnownPlayer(state.player);
+      saveLocalPlayerSession();
+
+      if (firebaseReady && leaderboardColRef && currentAuthUser) {
+        const docRef = doc(leaderboardColRef, safeId);
+        await setDoc(docRef, {
+          id: safeId,
+          name: cleanName,
+          score: safeScore,
+          streak: safeStreak,
+          updatedAt: Date.now()
+        }, { merge: true });
+      } else {
+        const filtered = state.leaderboard.filter((r) => r.id !== safeId);
+        filtered.push({
+          id: safeId,
+          name: cleanName,
+          score: safeScore,
+          streak: safeStreak,
+          updatedAt: Date.now()
+        });
+        applySortedLeaderboard(filtered);
+      }
+    }
+
+    async function initFirebaseRanking() {
+      state.leaderboardLoading = true;
+      state.leaderboardError = "";
+      render();
+
+      try {
+        const rawConfig = typeof window.__firebase_config !== "undefined"
+          ? window.__firebase_config
+          : (typeof __firebase_config !== "undefined" ? __firebase_config : null);
+
+        const parsedConfig = typeof rawConfig === "string" ? JSON.parse(rawConfig) : rawConfig;
+        if (!parsedConfig || !parsedConfig.apiKey || !parsedConfig.projectId) {
+          firebaseReady = false;
+          const localSeed = state.player.id && state.player.name ? [state.player] : [];
+          applySortedLeaderboard(localSeed);
+          return;
+        }
+
+        const app = initializeApp(parsedConfig);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        const customToken = typeof window.__initial_auth_token !== "undefined"
+          ? window.__initial_auth_token
+          : (typeof __initial_auth_token !== "undefined" ? __initial_auth_token : null);
+
+        if (customToken) {
+          const cred = await signInWithCustomToken(auth, customToken);
+          currentAuthUser = cred.user;
+        } else {
+          const cred = await signInAnonymously(auth);
+          currentAuthUser = cred.user;
+        }
+
+        const appId = typeof window.__app_id !== "undefined"
+          ? window.__app_id
+          : (typeof __app_id !== "undefined" ? __app_id : "studysync_g11_u2_u3");
+
+        leaderboardColRef = collection(db, "artifacts", String(appId), "public", "data", "rankings");
+        firebaseReady = true;
+
+        if (state.player.id && state.player.name) {
+          const existingDoc = await getDoc(doc(leaderboardColRef, state.player.id));
+          if (!existingDoc.exists()) {
+            await setDoc(doc(leaderboardColRef, state.player.id), {
+              id: state.player.id,
+              name: state.player.name,
+              score: parseNonNegativeInt(state.player.score, 0),
+              streak: parseNonNegativeInt(state.player.streak, 0),
+              updatedAt: Date.now()
+            }, { merge: true });
+          }
+        }
+
+        if (typeof unsubscribeLeaderboard === "function") {
+          unsubscribeLeaderboard();
+        }
+
+        unsubscribeLeaderboard = onSnapshot(
+          leaderboardColRef,
+          (snapshot) => {
+            const rows = [];
+            snapshot.forEach((docSnap) => {
+              rows.push({ id: docSnap.id, ...docSnap.data() });
+            });
+            applySortedLeaderboard(rows);
+          },
+          (err) => {
+            state.leaderboardError = err && err.message ? err.message : "Live listener paused.";
+            const fallbackRows = state.player.id && state.player.name ? [state.player] : [];
+            applySortedLeaderboard(fallbackRows);
+          }
+        );
+      } catch (err) {
+        firebaseReady = false;
+        state.leaderboardError = err && err.message ? err.message : "Using local ranking mode.";
+        const fallbackRows = state.player.id && state.player.name ? [state.player] : [];
+        applySortedLeaderboard(fallbackRows);
+      }
+    }
+
+    function showToast(message, type = "info") {
+      const container = document.getElementById("toast-container");
+      if (!container) return;
+      const palette = {
+        success: "bg-emerald-950/95 border-emerald-400/50 text-emerald-100",
+        error: "bg-rose-950/95 border-rose-400/50 text-rose-100",
+        info: "bg-slate-900/95 border-indigo-400/40 text-slate-100"
+      };
+      const icon = type === "success" ? "✓" : type === "error" ? "!" : "✦";
+      const el = document.createElement("div");
+      el.className = `animate-modal pointer-events-auto px-4 py-3 rounded-2xl border shadow-xl text-xs sm:text-sm font-semibold flex items-center gap-2.5 ${palette[type] || palette.info}`;
+      el.innerHTML = `<span class="w-5 h-5 rounded-full bg-white/15 flex items-center justify-center text-xs font-extrabold shrink-0">${icon}</span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = "0";
+        el.style.transform = "translateY(8px)";
+        el.style.transition = "all 0.25s ease";
+        setTimeout(() => {
+          if (el.parentNode) el.parentNode.removeChild(el);
+        }, 260);
+      }, 3000);
+    }
+
+    /* ============================================================================
+       STRICT INPUT VALIDATION & SANITIZATION HELPERS
+       ============================================================================ */
+    function sanitizePlayerName(raw) {
+      if (typeof raw !== "string") return "";
+      return raw.replace(/\s+/g, " ").trim().slice(0, 24);
+    }
+
+    function parseNonNegativeInt(raw, fallback = 0, max = 999999) {
+      if (raw === null || raw === undefined) return fallback;
+      const str = String(raw).trim();
+      if (str === "") return fallback;
+      const num = Number(str);
+      if (!Number.isFinite(num) || Number.isNaN(num)) return fallback;
+      const clamped = Math.max(0, Math.min(max, Math.floor(num)));
+      return clamped;
+    }
+
+    function parseSignedInt(raw, fallback = 0, min = -999999, max = 999999) {
+      if (raw === null || raw === undefined) return fallback;
+      const str = String(raw).trim();
+      if (str === "" || str === "-" || str === "+") return null;
+      const num = Number(str);
+      if (!Number.isFinite(num) || Number.isNaN(num)) return null;
+      return Math.max(min, Math.min(max, Math.trunc(num)));
+    }
+
+    function slugifyPlayerId(name) {
+      const base = name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "_")
+        .replace(/^_+|_+$/g, "")
+        .slice(0, 18) || "player";
+      return `p_${base}`;
+    }
+
+    function sortRankingEntries(entries) {
+      return [...entries].sort((a, b) => {
+        const scoreDiff = (Number(b.score) || 0) - (Number(a.score) || 0);
+        if (scoreDiff !== 0) return scoreDiff;
+        const streakDiff = (Number(b.streak) || 0) - (Number(a.streak) || 0);
+        if (streakDiff !== 0) return streakDiff;
+        return String(a.name || "").localeCompare(String(b.name || ""), undefined, { sensitivity: "base" });
+      });
+    }
+
+    /* ============================================================================
+       AUTOMATIC SCORE & STREAK SYNC TO RANKING (NO MANUAL BUTTONS)
+       ============================================================================ */
+    async function recordAutomaticAnswerOutcome(isCorrect) {
+      const currentScore = parseNonNegativeInt(state.player.score, 0);
+      const currentStreak = parseNonNegativeInt(state.player.streak, 0);
+
+      const nextScore = isCorrect ? Math.min(999999, currentScore + 10) : currentScore;
+      const nextStreak = isCorrect ? Math.min(99999, currentStreak + 1) : 0;
+
+      state.player.score = nextScore;
+      state.player.streak = nextStreak;
+      state.streak = nextStreak;
+      if (nextStreak > state.bestStreak) {
+        state.bestStreak = nextStreak;
+      }
+
+      saveLocalPlayerSession();
+      saveProgress();
+      updateHeaderStats();
+
+      if (state.player.id && state.player.name) {
+        await enqueueRankingMutation(async () => {
+          const existingRow = state.leaderboard.find((r) => r.id === state.player.id);
+          await upsertPlayerToOnlineRanking({
+            id: state.player.id,
+            name: existingRow ? existingRow.name : state.player.name,
+            score: nextScore,
+            streak: nextStreak
+          });
+        });
+      }
+    }
+
+    async function resetEnteredLeaderboard() {
+      await enqueueRankingMutation(async () => {
+        if (firebaseReady && leaderboardColRef && currentAuthUser) {
+          const snap = await getDocs(leaderboardColRef);
+          const deletions = [];
+          snap.forEach((docSnap) => {
+            deletions.push(deleteDoc(doc(leaderboardColRef, docSnap.id)));
+          });
+          await Promise.all(deletions);
+        } else {
+          applySortedLeaderboard([]);
+        }
+
+        // Reset local active session & known profiles so board becomes completely empty
+        state.player = {
+          id: null,
+          name: "",
+          score: 0,
+          streak: 0
+        };
+        state.streak = 0;
+        state.knownPlayers = [];
+        try {
+          localStorage.removeItem(ACTIVE_PLAYER_STORAGE_KEY);
+          localStorage.removeItem(KNOWN_PLAYERS_STORAGE_KEY);
+        } catch (e) {}
+      });
+
+      state.confirmResetLeaderboard = false;
+      showToast("Ranking board cleared. Enter a name to join again!", "info");
+    }
+
+    function saveLocalPlayerSession() {
+      try {
+        if (state.player && state.player.id && state.player.name) {
+          localStorage.setItem(ACTIVE_PLAYER_STORAGE_KEY, JSON.stringify(state.player));
+        }
+      } catch (e) {}
+    }
+
     function loadProgress() {
       try {
         const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return;
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === "object") {
-          if (parsed.masteredMap && typeof parsed.masteredMap === "object") {
-            state.masteredMap = parsed.masteredMap;
-          }
-          if (parsed.quizBestScores && typeof parsed.quizBestScores === "object") {
-            state.quizBestScores = parsed.quizBestScores;
-          }
-          if (typeof parsed.bestStreak === "number") {
-            state.bestStreak = parsed.bestStreak;
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === "object") {
+            if (parsed.masteredMap && typeof parsed.masteredMap === "object") {
+              state.masteredMap = parsed.masteredMap;
+            }
+            if (parsed.quizBestScores && typeof parsed.quizBestScores === "object") {
+              state.quizBestScores = parsed.quizBestScores;
+            }
+            if (typeof parsed.bestStreak === "number") {
+              state.bestStreak = parsed.bestStreak;
+            }
           }
         }
-      } catch (e) {
-        // Safe fallback if localStorage is restricted
+      } catch (e) {}
+
+      try {
+        const knownRaw = localStorage.getItem(KNOWN_PLAYERS_STORAGE_KEY);
+        if (knownRaw) {
+          const parsedKnown = JSON.parse(knownRaw);
+          if (Array.isArray(parsedKnown)) {
+            state.knownPlayers = parsedKnown.filter((x) => x && x.id && x.name);
+          }
+        }
+      } catch (e) {}
+
+      try {
+        const activeRaw = localStorage.getItem(ACTIVE_PLAYER_STORAGE_KEY);
+        if (activeRaw) {
+          const parsedPlayer = JSON.parse(activeRaw);
+          const cleanName = sanitizePlayerName(parsedPlayer && parsedPlayer.name);
+          if (parsedPlayer && parsedPlayer.id && cleanName) {
+            state.player = {
+              id: String(parsedPlayer.id),
+              name: cleanName,
+              score: parseNonNegativeInt(parsedPlayer.score, 0),
+              streak: parseNonNegativeInt(parsedPlayer.streak, 0)
+            };
+            state.streak = state.player.streak;
+            registerKnownPlayer(state.player);
+          }
+        }
+      } catch (e) {}
+
+      // If first visit (no active player profile saved), open onboarding modal cleanly
+      if (!state.player.id || !state.player.name) {
+        state.onboardingMode = "first_visit";
+        state.onboardingOpen = true;
       }
     }
 
@@ -1071,9 +1610,7 @@
           bestStreak: state.bestStreak
         };
         localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
-      } catch (e) {
-        // Safe ignore
-      }
+      } catch (e) {}
     }
 
     function resetAllProgress() {
@@ -1085,7 +1622,326 @@
         localStorage.removeItem(STORAGE_KEY);
       } catch (e) {}
       updateHeaderStats();
+      showToast("Study progress reset.", "info");
       render();
+    }
+
+    /* ============================================================================
+       ONBOARDING & PLAYER PROFILE ACTIONS (NAME-ONLY, STARTS AT 0 SCORE & 0 STREAK)
+       ============================================================================ */
+    function openOnboardingModal(mode = "switch_or_new") {
+      state.onboardingMode = mode;
+      state.onboardingOpen = true;
+      renderOnboardingModal();
+      setTimeout(() => {
+        const input = document.getElementById("onboard-name-input");
+        if (input) input.focus();
+      }, 40);
+    }
+
+    function closeOnboardingModal() {
+      state.onboardingOpen = false;
+      renderOnboardingModal();
+    }
+
+    function openRankingModal() {
+      state.rankingModalOpen = true;
+      renderRankingModal();
+    }
+
+    function closeRankingModal() {
+      state.rankingModalOpen = false;
+      renderRankingModal();
+    }
+
+    function renderRankingModal() {
+      const modal = document.getElementById("ranking-modal");
+      const body = document.getElementById("ranking-modal-body");
+      if (!modal || !body) return;
+
+      if (!state.rankingModalOpen) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+        return;
+      }
+
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+      body.innerHTML = renderLiveRankingSection();
+    }
+
+    function renderOnboardingModal() {
+      const modal = document.getElementById("onboarding-modal");
+      if (!modal) return;
+
+      if (!state.onboardingOpen) {
+        modal.classList.add("hidden");
+        modal.classList.remove("flex");
+        return;
+      }
+
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+
+      const isFirstVisit = state.onboardingMode === "first_visit";
+      const titleEl = document.getElementById("onboarding-title");
+      const subtitleEl = document.getElementById("onboarding-subtitle");
+      const nameInput = document.getElementById("onboard-name-input");
+      const countEl = document.getElementById("onboard-name-count");
+      const errEl = document.getElementById("onboard-name-error");
+      const existingSec = document.getElementById("existing-profiles-section");
+      const existingList = document.getElementById("existing-profiles-list");
+
+      if (errEl) {
+        errEl.textContent = "";
+        errEl.classList.add("hidden");
+      }
+
+      if (isFirstVisit) {
+        if (titleEl) titleEl.textContent = "Welcome! Enter Your Name";
+        if (subtitleEl) subtitleEl.innerHTML = 'Join the live ranking automatically starting at <span class="font-bold text-white">0 Score</span> and <span class="font-bold text-white">0 Streak</span>.';
+      } else {
+        if (titleEl) titleEl.textContent = "Switch or Create Player Profile";
+        if (subtitleEl) subtitleEl.innerHTML = 'New players start at <span class="font-bold text-white">0 Score</span> and <span class="font-bold text-white">0 Streak</span>, or pick a profile below.';
+      }
+
+      if (nameInput) nameInput.value = "";
+      if (countEl && nameInput) {
+        countEl.textContent = `${nameInput.value.length}/24`;
+      }
+
+      const profilesToShow = [...state.knownPlayers];
+      state.leaderboard.forEach((row) => {
+        if (!profilesToShow.some((p) => p.id === row.id)) {
+          profilesToShow.push({ id: row.id, name: row.name });
+        }
+      });
+
+      if (existingSec && existingList) {
+        if (profilesToShow.length > 0 && !isFirstVisit) {
+          existingSec.classList.remove("hidden");
+          existingList.innerHTML = profilesToShow.map((prof) => {
+            const isCurrent = prof.id === state.player.id;
+            return `
+              <button type="button" data-switch-profile-id="${escapeHtml(prof.id)}" data-switch-profile-name="${escapeHtml(prof.name)}"
+                class="px-3 py-1.5 rounded-xl border text-xs font-bold transition ${isCurrent ? "bg-indigo-600 text-white border-indigo-600" : "bg-slate-50 hover:bg-indigo-50 text-slate-700 border-slate-200 hover:border-indigo-300"}">
+                ${escapeHtml(prof.name)} ${isCurrent ? "(Active)" : ""}
+              </button>
+            `;
+          }).join("");
+        } else {
+          existingSec.classList.add("hidden");
+          existingList.innerHTML = "";
+        }
+      }
+    }
+
+    async function handleOnboardingSubmit(e) {
+      e.preventDefault();
+      const nameInput = document.getElementById("onboard-name-input");
+      const errEl = document.getElementById("onboard-name-error");
+      const submitBtn = document.getElementById("submit-onboarding-btn");
+
+      const cleanName = sanitizePlayerName(nameInput ? nameInput.value : "");
+      if (!cleanName) {
+        if (errEl) {
+          errEl.textContent = "Please enter your name to join the ranking.";
+          errEl.classList.remove("hidden");
+        }
+        if (nameInput) nameInput.focus();
+        return;
+      }
+
+      if (errEl) {
+        errEl.textContent = "";
+        errEl.classList.add("hidden");
+      }
+
+      if (submitBtn) submitBtn.disabled = true;
+
+      try {
+        await enqueueRankingMutation(async () => {
+          const newId = `p_${slugifyPlayerId(cleanName)}_${Date.now().toString(36).slice(-4)}`;
+          await upsertPlayerToOnlineRanking({
+            id: newId,
+            name: cleanName,
+            score: 0,
+            streak: 0
+          });
+        });
+        state.onboardingOpen = false;
+        renderOnboardingModal();
+        renderRankingModal();
+        showToast(`Welcome, ${cleanName}! Started at 0 score & 0 streak.`, "success");
+      } catch (err) {
+        if (errEl) {
+          errEl.textContent = err && err.message ? err.message : "Could not save profile.";
+          errEl.classList.remove("hidden");
+        }
+      } finally {
+        if (submitBtn) submitBtn.disabled = false;
+      }
+    }
+
+    async function handleSwitchExistingProfile(profileId, profileName) {
+      const cleanName = sanitizePlayerName(profileName);
+      if (!profileId || !cleanName) return;
+
+      await enqueueRankingMutation(async () => {
+        const existingRow = state.leaderboard.find((r) => r.id === profileId || r.name.toLowerCase() === cleanName.toLowerCase());
+        const scoreVal = existingRow ? existingRow.score : 0;
+        const streakVal = existingRow ? existingRow.streak : 0;
+        const resolvedId = existingRow ? existingRow.id : profileId;
+
+        await upsertPlayerToOnlineRanking({
+          id: resolvedId,
+          name: cleanName,
+          score: scoreVal,
+          streak: streakVal
+        });
+      });
+
+      state.onboardingOpen = false;
+      renderOnboardingModal();
+      renderRankingModal();
+      showToast(`Switched active player to ${cleanName}.`, "info");
+    }
+
+    /* ============================================================================
+       SCORE, STREAK & LEADERBOARD MUTATION CONTROLS
+       ============================================================================ */
+    function ensureActivePlayerBeforeMutation() {
+      if (!state.player.id || !state.player.name) {
+        openOnboardingModal("first_visit");
+        return false;
+      }
+      return true;
+    }
+
+    async function adjustPlayerScoreDelta(delta) {
+      if (!ensureActivePlayerBeforeMutation()) return;
+      const safeDelta = parseSignedInt(delta, 0);
+      if (safeDelta === null || safeDelta === 0) return;
+
+      await enqueueRankingMutation(async () => {
+        const currentRow = state.leaderboard.find((r) => r.id === state.player.id);
+        const baseScore = currentRow ? currentRow.score : state.player.score;
+        const nextScore = Math.max(0, Math.min(999999, baseScore + safeDelta));
+        const baseStreak = currentRow ? currentRow.streak : state.player.streak;
+
+        await upsertPlayerToOnlineRanking({
+          id: state.player.id,
+          name: state.player.name,
+          score: nextScore,
+          streak: baseStreak
+        });
+      });
+
+      showToast(`${safeDelta > 0 ? `+${safeDelta}` : safeDelta} Score updated for ${state.player.name}!`, "success");
+    }
+
+    async function setPlayerExactScore(rawScore) {
+      if (!ensureActivePlayerBeforeMutation()) return;
+      const parsed = parseSignedInt(rawScore, null);
+      if (parsed === null) {
+        showToast("Enter a valid whole number for score.", "error");
+        return;
+      }
+      const nextScore = Math.max(0, Math.min(999999, parsed));
+
+      await enqueueRankingMutation(async () => {
+        const currentRow = state.leaderboard.find((r) => r.id === state.player.id);
+        const baseStreak = currentRow ? currentRow.streak : state.player.streak;
+        await upsertPlayerToOnlineRanking({
+          id: state.player.id,
+          name: state.player.name,
+          score: nextScore,
+          streak: baseStreak
+        });
+      });
+
+      state.setScoreInput = "";
+      showToast(`Score set to ${nextScore} for ${state.player.name}.`, "success");
+    }
+
+    async function incrementPlayerStreak() {
+      if (!ensureActivePlayerBeforeMutation()) return;
+      await enqueueRankingMutation(async () => {
+        const currentRow = state.leaderboard.find((r) => r.id === state.player.id);
+        const baseScore = currentRow ? currentRow.score : state.player.score;
+        const baseStreak = currentRow ? currentRow.streak : state.player.streak;
+        const nextStreak = Math.max(0, Math.min(99999, baseStreak + 1));
+
+        await upsertPlayerToOnlineRanking({
+          id: state.player.id,
+          name: state.player.name,
+          score: baseScore,
+          streak: nextStreak
+        });
+      });
+
+      showToast(`Streak increased to ${state.player.streak} 🔥!`, "success");
+    }
+
+    async function resetPlayerStreak() {
+      if (!ensureActivePlayerBeforeMutation()) return;
+      await enqueueRankingMutation(async () => {
+        const currentRow = state.leaderboard.find((r) => r.id === state.player.id);
+        const baseScore = currentRow ? currentRow.score : state.player.score;
+
+        await upsertPlayerToOnlineRanking({
+          id: state.player.id,
+          name: state.player.name,
+          score: baseScore,
+          streak: 0
+        });
+      });
+
+      showToast("Streak reset to 0.", "info");
+    }
+
+    async function resetDemoLeaderboard() {
+      await enqueueRankingMutation(async () => {
+        const preservedPlayer = state.player.id && state.player.name
+          ? {
+              id: state.player.id,
+              name: state.player.name,
+              score: parseNonNegativeInt(state.player.score, 0),
+              streak: parseNonNegativeInt(state.player.streak, 0),
+              isDemo: false,
+              updatedAt: Date.now()
+            }
+          : null;
+
+        if (firebaseReady && leaderboardColRef && currentAuthUser) {
+          const snap = await getDocs(leaderboardColRef);
+          const deletions = [];
+          snap.forEach((docSnap) => {
+            if (!preservedPlayer || docSnap.id !== preservedPlayer.id) {
+              deletions.push(deleteDoc(doc(leaderboardColRef, docSnap.id)));
+            }
+          });
+          await Promise.all(deletions);
+
+          for (const demo of DEFAULT_DEMO_RANKINGS) {
+            await setDoc(doc(leaderboardColRef, demo.id), {
+              ...demo,
+              updatedAt: Date.now()
+            }, { merge: true });
+          }
+
+          if (preservedPlayer) {
+            await setDoc(doc(leaderboardColRef, preservedPlayer.id), preservedPlayer, { merge: true });
+          }
+        } else {
+          const nextList = [...DEFAULT_DEMO_RANKINGS];
+          if (preservedPlayer) nextList.push(preservedPlayer);
+          applySortedLeaderboard(nextList);
+        }
+      });
+
+      state.confirmResetLeaderboard = false;
+      showToast("Demo leaderboard restored with fresh rankings!", "success");
     }
 
     /* ============================================================================
@@ -1237,9 +2093,13 @@
       const totalMastered = u2.mastered + u3.mastered;
       const totalQuestions = u2.total + u3.total;
 
+      const playerBtnName = document.getElementById("header-player-name");
       const streakEl = document.getElementById("header-streak");
       const masteredEl = document.getElementById("header-mastered");
-      if (streakEl) streakEl.textContent = String(state.streak);
+      if (playerBtnName) {
+        playerBtnName.textContent = state.player.name ? `${state.player.name} (${state.player.score})` : "Set Name";
+      }
+      if (streakEl) streakEl.textContent = String(state.player.streak || state.streak || 0);
       if (masteredEl) masteredEl.textContent = `${totalMastered}/${totalQuestions}`;
 
       const btn2 = document.getElementById("nav-unit2-btn");
@@ -1324,7 +2184,184 @@
     }
 
     /* ============================================================================
-       VIEW 1: HOME HUB (STRICTLY SEPARATED UNIT CARDS)
+       LIVE RANKING & PLAYER CONTROLS WIDGET (SHARED ACROSS VIEWS)
+       ============================================================================ */
+    function getFilteredLeaderboardRows() {
+      const query = state.leaderboardSearch.trim().toLowerCase();
+      return state.leaderboard.filter((row) => {
+        if (state.leaderboardFilter === "top3" && row.rank > 3) return false;
+        if (state.leaderboardFilter === "activeStreak" && (row.streak || 0) <= 0) return false;
+        if (query && !row.name.toLowerCase().includes(query)) return false;
+        return true;
+      });
+    }
+
+    function renderRankBadge(rank) {
+      if (rank === 1) {
+        return `<span class="w-8 h-8 rounded-xl bg-amber-100 border border-amber-300 text-amber-900 font-extrabold text-xs flex items-center justify-center shadow-xs" title="Rank #1">🥇</span>`;
+      }
+      if (rank === 2) {
+        return `<span class="w-8 h-8 rounded-xl bg-slate-200 border border-slate-300 text-slate-800 font-extrabold text-xs flex items-center justify-center shadow-xs" title="Rank #2">🥈</span>`;
+      }
+      if (rank === 3) {
+        return `<span class="w-8 h-8 rounded-xl bg-orange-100 border border-orange-300 text-orange-900 font-extrabold text-xs flex items-center justify-center shadow-xs" title="Rank #3">🥉</span>`;
+      }
+      return `<span class="w-8 h-8 rounded-xl bg-slate-100 border border-slate-200 text-slate-700 font-extrabold text-xs flex items-center justify-center">#${rank}</span>`;
+    }
+
+    function renderLiveRankingSection() {
+      const activePlayerRow = state.leaderboard.find((r) => r.id === state.player.id);
+      const activeRank = activePlayerRow ? activePlayerRow.rank : "—";
+      const activeScore = activePlayerRow ? activePlayerRow.score : (state.player.score || 0);
+      const activeStreak = activePlayerRow ? activePlayerRow.streak : (state.player.streak || 0);
+      const filteredRows = getFilteredLeaderboardRows();
+
+      return `
+        <section aria-label="Online Ranking Leaderboard" class="rounded-3xl bg-white border border-slate-200/90 shadow-sm overflow-hidden">
+          <div class="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-6 sm:p-7 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+            <div class="space-y-1">
+              <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-indigo-500/20 border border-indigo-400/30 text-indigo-200 text-[11px] font-extrabold uppercase tracking-wider">
+                <span class="w-2 h-2 rounded-full ${firebaseReady ? "bg-emerald-400" : "bg-amber-400"}"></span>
+                <span>${firebaseReady ? "Live Online Ranking • Synced" : "Online Ranking • Local Fallback"}</span>
+              </div>
+              <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight">Live Leaderboard</h2>
+              <p class="text-xs sm:text-sm text-slate-300">
+                Answering correctly adds <span class="font-bold text-amber-300">+10 Score</span> and <span class="font-bold text-emerald-300">+1 Streak</span> automatically. Wrong answers reset streak to <span class="font-bold text-white">0</span>.
+              </p>
+            </div>
+
+            <!-- Active Player Summary Pill -->
+            <div class="flex flex-wrap items-center gap-3 bg-white/10 border border-white/15 rounded-2xl p-3.5 sm:px-5">
+              <div>
+                <div class="text-[10px] font-bold uppercase tracking-wider text-indigo-200">Active Player</div>
+                <div class="text-sm sm:text-base font-extrabold text-white flex items-center gap-1.5">
+                  <span>${escapeHtml(state.player.name || "Guest")}</span>
+                  <span class="px-2 py-0.5 rounded-md bg-indigo-500/30 text-indigo-100 text-[11px]">Rank #${activeRank}</span>
+                </div>
+              </div>
+              <div class="h-8 w-px bg-white/15 hidden sm:block"></div>
+              <div class="text-center">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-300">Score</div>
+                <div class="text-sm sm:text-base font-extrabold text-amber-300">${activeScore}</div>
+              </div>
+              <div class="text-center">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-300">Streak</div>
+                <div class="text-sm sm:text-base font-extrabold text-emerald-300"><span class="animate-flame">🔥</span> ${activeStreak}</div>
+              </div>
+              <button type="button" id="open-profile-switcher-btn"
+                class="ml-auto px-3.5 py-2 rounded-xl bg-white text-slate-900 hover:bg-indigo-50 text-xs font-extrabold transition shadow-xs">
+                Switch / New Player
+              </button>
+            </div>
+          </div>
+
+          <div class="p-6 sm:p-7 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div class="relative flex-1">
+                <input id="leaderboard-search-input" type="search" value="${escapeHtml(state.leaderboardSearch)}"
+                  placeholder="Search player by name..."
+                  class="w-full pl-3.5 pr-4 py-2 rounded-xl bg-slate-50 border border-slate-200 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500 text-xs sm:text-sm font-medium text-slate-900" />
+              </div>
+              <div class="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl border border-slate-200/70 shrink-0">
+                <button type="button" data-lb-filter="all"
+                  class="px-3 py-1 rounded-lg text-xs font-bold transition ${state.leaderboardFilter === "all" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"}">
+                  All (${state.leaderboard.length})
+                </button>
+                <button type="button" data-lb-filter="top3"
+                  class="px-3 py-1 rounded-lg text-xs font-bold transition ${state.leaderboardFilter === "top3" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"}">
+                  Top 3
+                </button>
+                <button type="button" data-lb-filter="activeStreak"
+                  class="px-3 py-1 rounded-lg text-xs font-bold transition ${state.leaderboardFilter === "activeStreak" ? "bg-white text-slate-900 shadow-xs" : "text-slate-600 hover:text-slate-900"}">
+                  🔥 Streak
+                </button>
+              </div>
+            </div>
+
+            ${state.leaderboardError ? `
+              <div class="p-3.5 rounded-2xl bg-amber-50 border border-amber-200 text-xs font-semibold text-amber-900">
+                Note: ${escapeHtml(state.leaderboardError)} Showing any entered local player safely.
+              </div>
+            ` : ""}
+
+            <div class="rounded-2xl border border-slate-200/90 overflow-hidden bg-white">
+              ${state.leaderboardLoading ? `
+                <div class="p-8 text-center space-y-2">
+                  <div class="text-sm font-bold text-slate-700">Syncing online leaderboard...</div>
+                  <div class="text-xs text-slate-400">Checking for players who have entered.</div>
+                </div>
+              ` : filteredRows.length === 0 ? `
+                <div class="p-8 text-center space-y-2">
+                  <div class="text-sm font-extrabold text-slate-800">No players ranked yet — enter your name to be the first on the board!</div>
+                  <div class="text-xs text-slate-500">Only users who enter their name appear here.</div>
+                </div>
+              ` : `
+                <div class="divide-y divide-slate-100 max-h-[410px] overflow-y-auto reading-scroll">
+                  ${filteredRows.map((row) => {
+                    const isYou = row.id === state.player.id;
+                    const shifted = Boolean(state.recentRankShiftIds[row.id]);
+                    return `
+                      <div class="px-4 py-3 flex items-center justify-between gap-3 transition-colors ${isYou ? "bg-indigo-50/75" : "hover:bg-slate-50/80"} ${shifted ? "animate-rank-shift" : ""}">
+                        <div class="flex items-center gap-3 min-w-0">
+                          ${renderRankBadge(row.rank)}
+                          <div class="min-w-0">
+                            <div class="flex items-center gap-2 flex-wrap">
+                              <span class="text-sm font-extrabold text-slate-900 truncate">${escapeHtml(row.name)}</span>
+                              ${isYou ? `<span class="px-2 py-0.5 rounded-full bg-indigo-600 text-white text-[10px] font-extrabold uppercase tracking-wide">You</span>` : ""}
+                            </div>
+                            <div class="text-[11px] font-medium text-slate-500">
+                              Rank #${row.rank} • Entered Player
+                            </div>
+                          </div>
+                        </div>
+
+                        <div class="flex items-center gap-3 sm:gap-5 shrink-0">
+                          <div class="text-right">
+                            <div class="text-sm sm:text-base font-extrabold text-slate-900">${row.score}</div>
+                            <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Score</div>
+                          </div>
+                          <div class="min-w-[54px] text-right px-2.5 py-1 rounded-xl bg-amber-50 border border-amber-200/70">
+                            <div class="text-xs sm:text-sm font-extrabold text-amber-800">
+                              <span class="animate-flame">🔥</span> ${row.streak}
+                            </div>
+                            <div class="text-[9px] font-bold uppercase tracking-wider text-amber-700/80">Streak</div>
+                          </div>
+                        </div>
+                      </div>
+                    `;
+                  }).join("")}
+                </div>
+              `}
+            </div>
+
+            <div class="pt-2 border-t border-slate-100 flex items-center justify-between gap-3">
+              <span class="text-[11px] text-slate-500">Only players who enter their name are listed.</span>
+              ${!state.confirmResetLeaderboard ? `
+                <button type="button" id="ask-reset-leaderboard-btn" ${state.isMutatingRanking ? "disabled" : ""}
+                  class="px-3 py-1.5 rounded-xl bg-rose-50 hover:bg-rose-100 disabled:opacity-50 border border-rose-200 text-rose-700 text-xs font-bold transition">
+                  Clear All Entries
+                </button>
+              ` : `
+                <div class="flex items-center gap-2">
+                  <span class="text-xs font-bold text-rose-900">Clear board?</span>
+                  <button type="button" id="confirm-reset-leaderboard-btn" ${state.isMutatingRanking ? "disabled" : ""}
+                    class="py-1 px-2.5 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-xs font-extrabold transition">
+                    Confirm
+                  </button>
+                  <button type="button" id="cancel-reset-leaderboard-btn"
+                    class="py-1 px-2.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-bold transition">
+                    Cancel
+                  </button>
+                </div>
+              `}
+            </div>
+          </div>
+        </section>
+      `;
+    }
+
+    /* ============================================================================
+       VIEW 1: HOME HUB (STRICTLY SEPARATED UNIT CARDS + LIVE RANKING)
        ============================================================================ */
     function renderHomeView() {
       const u2Stats = getUnitStats("unit2");
@@ -1366,6 +2403,9 @@
             <div class="pointer-events-none absolute -right-16 -top-16 w-72 h-72 rounded-full bg-amber-500/15 blur-3xl"></div>
             <div class="pointer-events-none absolute right-24 -bottom-24 w-72 h-72 rounded-full bg-emerald-500/15 blur-3xl"></div>
           </section>
+
+          <!-- Live Online Leaderboard & Player Controls -->
+          ${renderLiveRankingSection()}
 
           <!-- Strictly Separated Unit Cards Grid -->
           <section aria-label="Choose a Unit" class="grid grid-cols-1 lg:grid-cols-2 gap-6 sm:gap-8">
@@ -1996,13 +3036,8 @@
       const isCorrect = optionIdx === currentQ.ans;
       if (isCorrect) {
         qState.score += 1;
-        state.streak += 1;
-        if (state.streak > state.bestStreak) {
-          state.bestStreak = state.streak;
-        }
         state.masteredMap[currentQ.uid] = true;
       } else {
-        state.streak = 0;
         qState.missed.push({
           q: currentQ.q,
           userChoice: currentQ.opts[optionIdx] || "None",
@@ -2011,6 +3046,7 @@
         });
       }
 
+      recordAutomaticAnswerOutcome(isCorrect);
       saveProgress();
       updateHeaderStats();
       render();
@@ -2073,137 +3109,108 @@
       } else {
         mainEl.innerHTML = renderHomeView();
       }
+
+      if (state.rankingModalOpen) {
+        renderRankingModal();
+      }
     }
 
     // Header Navigation Events
     document.getElementById("nav-home-btn").addEventListener("click", navigateToHome);
     document.getElementById("nav-unit2-btn").addEventListener("click", () => navigateToUnit("unit2"));
     document.getElementById("nav-unit3-btn").addEventListener("click", () => navigateToUnit("unit3"));
+    document.getElementById("header-player-btn").addEventListener("click", () => openOnboardingModal("switch_or_new"));
+    document.getElementById("header-ranking-btn").addEventListener("click", openRankingModal);
+    document.getElementById("close-ranking-modal-btn").addEventListener("click", closeRankingModal);
+    document.getElementById("ranking-modal").addEventListener("click", (e) => {
+      if (e.target === document.getElementById("ranking-modal")) closeRankingModal();
+    });
 
-    // Delegated Click Events inside Main Viewport
-    document.getElementById("app-main").addEventListener("click", (e) => {
+    // Onboarding Modal Events
+    document.getElementById("close-onboarding-btn").addEventListener("click", closeOnboardingModal);
+    document.getElementById("cancel-onboarding-btn").addEventListener("click", closeOnboardingModal);
+    document.getElementById("onboarding-form").addEventListener("submit", handleOnboardingSubmit);
+    document.getElementById("onboard-name-input").addEventListener("input", (e) => {
+      const countEl = document.getElementById("onboard-name-count");
+      if (countEl && e.target instanceof HTMLInputElement) {
+        countEl.textContent = `${e.target.value.length}/24`;
+      }
+    });
+
+    // Delegated Clicks inside Ranking Modal as well as Main Viewport
+    document.getElementById("ranking-modal-body").addEventListener("click", (e) => {
       const target = e.target;
       if (!(target instanceof Element)) return;
-
-      // Enter Unit button
-      const enterUnitBtn = target.closest("[data-enter-unit]");
-      if (enterUnitBtn) {
-        const uId = enterUnitBtn.getAttribute("data-enter-unit");
-        if (uId) navigateToUnit(uId);
+      if (target.closest("#open-profile-switcher-btn")) {
+        closeRankingModal();
+        openOnboardingModal("switch_or_new");
         return;
       }
-
-      // Back to Home button
-      if (target.closest("#back-to-home-btn")) {
-        navigateToHome();
+      const lbFilterBtn = target.closest("[data-lb-filter]");
+      if (lbFilterBtn) {
+        const nextFilter = lbFilterBtn.getAttribute("data-lb-filter");
+        if (nextFilter) { state.leaderboardFilter = nextFilter; render(); }
         return;
       }
+      if (target.closest("#ask-reset-leaderboard-btn")) { state.confirmResetLeaderboard = true; render(); return; }
+      if (target.closest("#cancel-reset-leaderboard-btn")) { state.confirmResetLeaderboard = false; render(); return; }
+      if (target.closest("#confirm-reset-leaderboard-btn")) { resetEnteredLeaderboard(); return; }
+    });
 
-      // Study or Quiz launch button
-      const actionBtn = target.closest("[data-action]");
-      if (actionBtn) {
-        const action = actionBtn.getAttribute("data-action");
-        const uId = actionBtn.getAttribute("data-unit");
-        const tId = actionBtn.getAttribute("data-text");
-        if (action === "study" && uId && tId) {
-          navigateToStudy(uId, tId);
-        } else if (action === "quiz" && uId && tId) {
-          const mode = actionBtn.getAttribute("data-mode") || "wordbank";
-          startQuiz(uId, tId, mode, false);
-        }
-        return;
-      }
-
-      // Flashcard Flip
-      const flipCard = target.closest(".flip-card");
-      if (flipCard) {
-        flipCard.classList.toggle("flipped");
-        return;
-      }
-
-      // Flip All Flashcards
-      if (target.closest("#flip-all-cards-btn")) {
-        const cards = document.querySelectorAll(".flip-card");
-        const anyUnflipped = Array.from(cards).some((c) => !c.classList.contains("flipped"));
-        cards.forEach((c) => {
-          if (anyUnflipped) c.classList.add("flipped");
-          else c.classList.remove("flipped");
-        });
-        return;
-      }
-
-      // Quiz Option Click
-      const optBtn = target.closest("[data-option-idx]");
-      if (optBtn && !optBtn.hasAttribute("disabled")) {
-        const idx = Number(optBtn.getAttribute("data-option-idx"));
-        if (!Number.isNaN(idx)) {
-          handleAnswerSelection(idx);
-        }
-        return;
-      }
-
-      // Next Question Button
-      if (target.closest("#next-question-btn")) {
-        handleNextQuestion();
-        return;
-      }
-
-      // Toggle Shuffle in Quiz
-      if (target.closest("#toggle-shuffle-btn")) {
-        const q = state.quiz;
-        startQuiz(q.unitId, q.textId, q.mode, !q.shuffleEnabled);
-        return;
-      }
-
-      // Toggle Paired Passage on Mobile
-      if (target.closest("#toggle-passage-btn")) {
-        state.quiz.passageOpenMobile = !state.quiz.passageOpenMobile;
+    document.getElementById("ranking-modal-body").addEventListener("input", (e) => {
+      const input = e.target;
+      if (!(input instanceof HTMLInputElement)) return;
+      if (input.id === "leaderboard-search-input") {
+        state.leaderboardSearch = input.value;
         render();
-        return;
-      }
-
-      // Toggle Grammar Cheat Sheet inside Quiz
-      if (target.closest("#toggle-grammar-guide-btn")) {
-        state.quiz.grammarGuideOpen = !state.quiz.grammarGuideOpen;
-        render();
-        return;
-      }
-
-      // Retry Quiz Button
-      if (target.closest("#retry-quiz-btn")) {
-        const q = state.quiz;
-        startQuiz(q.unitId, q.textId, q.mode, q.shuffleEnabled);
-        return;
-      }
-
-      // Inline Reset Confirmation (No browser confirm())
-      if (target.closest("#show-reset-confirm-btn")) {
-        const box = document.getElementById("reset-container");
-        if (box) {
-          box.innerHTML = `
-            <div class="inline-flex items-center gap-2 bg-rose-950/90 border border-rose-400/40 px-3 py-1.5 rounded-xl text-xs">
-              <span class="text-rose-200 font-semibold">Reset all scores?</span>
-              <button type="button" id="confirm-reset-yes" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-700 text-white font-bold">Yes</button>
-              <button type="button" id="confirm-reset-no" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white font-semibold">Cancel</button>
-            </div>
-          `;
+        const updated = document.getElementById("leaderboard-search-input");
+        if (updated instanceof HTMLInputElement) {
+          updated.focus();
+          const len = updated.value.length;
+          updated.setSelectionRange(len, len);
         }
-        return;
       }
+    });
 
-      if (target.closest("#confirm-reset-yes")) {
-        resetAllProgress();
-        return;
-      }
-
-      if (target.closest("#confirm-reset-no")) {
+    document.getElementById("ranking-modal-body").addEventListener("input", (e) => {
+      const input = e.target;
+      if (!(input instanceof HTMLInputElement)) return;
+      if (input.id === "leaderboard-search-input") {
+        state.leaderboardSearch = input.value;
         render();
-        return;
+        const updated = document.getElementById("leaderboard-search-input");
+        if (updated instanceof HTMLInputElement) {
+          updated.focus();
+          const len = updated.value.length;
+          updated.setSelectionRange(len, len);
+        }
+      } else if (input.id === "custom-delta-input") {
+        state.customDeltaInput = input.value;
+      } else if (input.id === "set-score-input") {
+        state.setScoreInput = input.value;
       }
+    });
+
+    // Switch Existing Profile click inside Onboarding Modal
+    document.getElementById("existing-profiles-list").addEventListener("click", (e) => {
+      const btn = e.target instanceof Element ? e.target.closest("[data-switch-profile-id]") : null;
+      if (!btn) return;
+      const pid = btn.getAttribute("data-switch-profile-id");
+      const pname = btn.getAttribute("data-switch-profile-name");
+      handleSwitchExistingProfile(pid, pname);
     });
 
     // Keyboard Shortcuts for Smooth Fast Studying
     document.addEventListener("keydown", (e) => {
+      if (state.rankingModalOpen) {
+        if (e.key === "Escape") closeRankingModal();
+        return;
+      }
+      if (state.onboardingOpen) {
+        if (e.key === "Escape") closeOnboardingModal();
+        return;
+      }
+
       if (state.view === "study" && (e.key === "Enter" || e.key === " ")) {
         const focusedCard = document.activeElement;
         if (focusedCard && focusedCard.classList.contains("flip-card")) {
@@ -2230,6 +3237,8 @@
     // Initialize Application
     loadProgress();
     render();
+    renderOnboardingModal();
+    initFirebaseRanking();
   </script>
 </body>
 </html>
