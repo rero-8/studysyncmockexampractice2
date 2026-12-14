@@ -2720,6 +2720,145 @@
     }
 
     /* ============================================================================
+       VIEW 3: STUDY GUIDE & 3D INTERACTIVE VOCABULARY FLASHCARDS
+       ============================================================================ */
+    function renderStudyView(unitId, textId) {
+      const unit = getUnit(unitId);
+      const textObj = getTextObj(unitId, textId);
+      if (!unit || !textObj) return renderHomeView();
+
+      const tStats = getTextStats(unitId, textId);
+      const isU2 = unitId === "unit2";
+      const accentText = isU2 ? "text-amber-700" : "text-emerald-700";
+      const cardBadge = isU2 ? "bg-amber-100 text-amber-900" : "bg-emerald-100 text-emerald-900";
+
+      return `
+        <div class="animate-view space-y-6">
+          <!-- Top Navigation & Strict Isolation Pill -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <button type="button" data-enter-unit="${unitId}" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-semibold shadow-sm transition">
+              <span>←</span>
+              <span>Back to ${escapeHtml(unit.number)}: ${escapeHtml(unit.title)}</span>
+            </button>
+            <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full ${isU2 ? "bg-amber-50 border-amber-200" : "bg-emerald-50 border-emerald-200"} border text-xs font-bold ${accentText}">
+              <span>${escapeHtml(unit.number)} • ${escapeHtml(textObj.genre)} (${tStats.mastered}/68 Mastered)</span>
+            </div>
+          </div>
+
+          <!-- Text Explained Card -->
+          <section class="rounded-3xl bg-white border border-slate-200 p-6 sm:p-8 shadow-sm space-y-5">
+            <div class="space-y-1.5">
+              <div class="text-xs font-extrabold uppercase tracking-wider ${accentText}">
+                ${escapeHtml(unit.number)} • Text Explained
+              </div>
+              <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900">${escapeHtml(textObj.title)}</h1>
+              <p class="text-xs sm:text-sm font-medium text-slate-500">
+                Author: ${escapeHtml(textObj.author)} • ${escapeHtml(textObj.year)} • Big Idea: ${escapeHtml(textObj.bigIdea)}
+              </p>
+            </div>
+
+            ${Array.isArray(textObj.poemText) && textObj.poemText.length > 0 ? `
+              <div class="p-5 rounded-2xl ${isU2 ? "bg-amber-50/70 border border-amber-200/80" : "bg-emerald-50/70 border border-emerald-200/80"} font-serif-reading text-sm sm:text-base text-slate-800 whitespace-pre-line leading-relaxed">
+                ${escapeHtml(textObj.poemText.join("\n"))}
+              </div>
+            ` : ""}
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-1">
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Opening / Beginning</div>
+                <p class="text-sm text-slate-700 leading-relaxed">${escapeHtml(textObj.summary.beginning)}</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Developing / Middle</div>
+                <p class="text-sm text-slate-700 leading-relaxed">${escapeHtml(textObj.summary.middle)}</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
+                <div class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Central Idea & Craft</div>
+                <p class="text-sm text-slate-700 leading-relaxed">${escapeHtml(textObj.summary.centralIdea)}</p>
+              </div>
+              <div class="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1">
+                <div class="text-xs font-extrabold uppercase tracking-wider ${accentText}">Link to ${escapeHtml(unit.number)} Question</div>
+                <p class="text-sm text-slate-700 leading-relaxed">${escapeHtml(textObj.summary.unitLink)}</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- 10-Word Interactive 3D Flashcards -->
+          <section class="rounded-3xl bg-white border border-slate-200 p-6 sm:p-8 shadow-sm space-y-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <span class="text-xs font-extrabold uppercase tracking-wider ${accentText}">Word Bank Flashcards (10 Terms)</span>
+                <h2 class="text-xl sm:text-2xl font-extrabold text-slate-900">Click Any Card to Flip</h2>
+              </div>
+              <button type="button" id="flip-all-cards-btn" class="px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-xs font-bold transition">
+                ↻ Flip / Reset All Cards
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+              ${textObj.wordBank.map((item, idx) => `
+                <div tabindex="0" role="button" aria-label="Flashcard for ${escapeHtml(item.word)}"
+                  class="flip-card flip-perspective h-56 cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500 rounded-2xl">
+                  <div class="flip-inner">
+                    <div class="flip-front p-5 bg-slate-50 border border-slate-200/90 flex flex-col justify-between shadow-xs hover:border-slate-300 transition">
+                      <div class="flex items-center justify-between gap-2">
+                        <span class="px-2.5 py-0.5 rounded-md text-[11px] font-extrabold ${cardBadge}">#${idx + 1}</span>
+                        <span class="text-xs font-semibold italic text-slate-500">${escapeHtml(item.pos)}</span>
+                      </div>
+                      <div class="text-center my-auto">
+                        <div class="text-2xl font-extrabold text-slate-900 tracking-tight">${escapeHtml(item.word)}</div>
+                        <div class="text-[11px] text-slate-400 font-semibold mt-2">Tap to see meaning & example</div>
+                      </div>
+                      <div class="text-[11px] text-slate-500 flex justify-between">
+                        <span>Syn: <strong class="text-slate-700">${escapeHtml(item.syn)}</strong></span>
+                      </div>
+                    </div>
+
+                    <div class="flip-back p-5 bg-slate-900 text-white flex flex-col justify-between shadow-md">
+                      <div class="space-y-1.5">
+                        <div class="flex items-center justify-between">
+                          <span class="text-sm font-extrabold ${isU2 ? "text-amber-300" : "text-emerald-300"}">${escapeHtml(item.word)}</span>
+                          <span class="text-[11px] text-slate-400">Ant: ${escapeHtml(item.ant)}</span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-200 leading-snug">${escapeHtml(item.def)}</p>
+                      </div>
+                      <p class="text-xs italic text-slate-300 border-t border-white/10 pt-2.5">
+                        "${escapeHtml(item.ex)}"
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              `).join("")}
+            </div>
+
+            <!-- Jump Straight Into Quizzes for This Text -->
+            <div class="pt-4 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+              <span class="text-xs font-bold text-slate-600">Ready to test yourself on "${escapeHtml(textObj.title)}"?</span>
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" data-action="quiz" data-mode="wordbank" data-unit="${unitId}" data-text="${textObj.id}"
+                  class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                  Word Bank (20 Qs)
+                </button>
+                <button type="button" data-action="quiz" data-mode="complit" data-unit="${unitId}" data-text="${textObj.id}"
+                  class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                  Reading & Lit (18 Qs)
+                </button>
+                <button type="button" data-action="quiz" data-mode="grammar" data-unit="${unitId}" data-text="${textObj.id}"
+                  class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition">
+                  Grammar (10 Qs)
+                </button>
+                <button type="button" data-action="quiz" data-mode="mastery" data-unit="${unitId}" data-text="${textObj.id}"
+                  class="px-4 py-2 rounded-xl ${unit.theme.primaryBtn} text-xs font-extrabold shadow-sm transition">
+                  Full Mastery (68 Qs) →
+                </button>
+              </div>
+            </div>
+          </section>
+        </div>
+      `;
+    }
+
+    /* ============================================================================
        VIEW 4: INTERACTIVE QUIZ ENGINE (WITH SPLIT PASSAGE FOR PAIRED TEXT)
        ============================================================================ */
     function renderQuizView() {
@@ -3172,7 +3311,158 @@
       }
     });
 
-    document.getElementById("ranking-modal-body").addEventListener("input", (e) => {
+    // Main Viewport (#app-main) Click Delegation for Units, Study, Quizzes & Results
+    document.getElementById("app-main").addEventListener("click", (e) => {
+      const target = e.target;
+      if (!(target instanceof Element)) return;
+
+      if (target.closest("#back-to-home-btn")) {
+        navigateToHome();
+        return;
+      }
+
+      const enterUnitBtn = target.closest("[data-enter-unit]");
+      if (enterUnitBtn) {
+        const uid = enterUnitBtn.getAttribute("data-enter-unit");
+        if (uid === "unit2" || uid === "unit3") {
+          navigateToUnit(uid);
+        }
+        return;
+      }
+
+      const actionBtn = target.closest("[data-action]");
+      if (actionBtn) {
+        const action = actionBtn.getAttribute("data-action");
+        const uid = actionBtn.getAttribute("data-unit");
+        const tid = actionBtn.getAttribute("data-text");
+        if (!uid || !tid) return;
+
+        if (action === "study") {
+          navigateToStudy(uid, tid);
+          return;
+        }
+        if (action === "quiz") {
+          const mode = actionBtn.getAttribute("data-mode") || "mastery";
+          startQuiz(uid, tid, mode, state.quiz.shuffleEnabled);
+          return;
+        }
+      }
+
+      // Flashcard flip toggle in Study View
+      const flipCard = target.closest(".flip-card");
+      if (flipCard) {
+        flipCard.classList.toggle("flipped");
+        return;
+      }
+
+      if (target.closest("#flip-all-cards-btn")) {
+        const cards = document.querySelectorAll("#app-main .flip-card");
+        const allFlipped = cards.length > 0 && Array.from(cards).every((c) => c.classList.contains("flipped"));
+        cards.forEach((c) => {
+          if (allFlipped) c.classList.remove("flipped");
+          else c.classList.add("flipped");
+        });
+        return;
+      }
+
+      // Quiz option selection
+      const optBtn = target.closest("[data-option-idx]");
+      if (optBtn && !optBtn.hasAttribute("disabled")) {
+        const rawIdx = optBtn.getAttribute("data-option-idx");
+        const idx = Number(rawIdx);
+        if (Number.isInteger(idx)) {
+          handleAnswerSelection(idx);
+        }
+        return;
+      }
+
+      if (target.closest("#next-question-btn")) {
+        handleNextQuestion();
+        return;
+      }
+
+      if (target.closest("#toggle-shuffle-btn")) {
+        const qState = state.quiz;
+        if (state.view === "quiz" && qState.unitId && qState.textId && qState.mode) {
+          startQuiz(qState.unitId, qState.textId, qState.mode, !qState.shuffleEnabled);
+        }
+        return;
+      }
+
+      if (target.closest("#toggle-passage-btn")) {
+        state.quiz.passageOpenMobile = !state.quiz.passageOpenMobile;
+        render();
+        return;
+      }
+
+      if (target.closest("#toggle-grammar-guide-btn")) {
+        state.quiz.grammarGuideOpen = !state.quiz.grammarGuideOpen;
+        render();
+        return;
+      }
+
+      if (target.closest("#retry-quiz-btn")) {
+        const qState = state.quiz;
+        if (qState.unitId && qState.textId && qState.mode) {
+          startQuiz(qState.unitId, qState.textId, qState.mode, qState.shuffleEnabled);
+        }
+        return;
+      }
+
+      // Leaderboard controls rendered inside #app-main on Home view
+      if (target.closest("#open-profile-switcher-btn")) {
+        openOnboardingModal("switch_or_new");
+        return;
+      }
+      const lbFilterBtn = target.closest("[data-lb-filter]");
+      if (lbFilterBtn) {
+        const nextFilter = lbFilterBtn.getAttribute("data-lb-filter");
+        if (nextFilter) {
+          state.leaderboardFilter = nextFilter;
+          render();
+        }
+        return;
+      }
+      if (target.closest("#ask-reset-leaderboard-btn")) {
+        state.confirmResetLeaderboard = true;
+        render();
+        return;
+      }
+      if (target.closest("#cancel-reset-leaderboard-btn")) {
+        state.confirmResetLeaderboard = false;
+        render();
+        return;
+      }
+      if (target.closest("#confirm-reset-leaderboard-btn")) {
+        resetEnteredLeaderboard();
+        return;
+      }
+
+      // Progress reset confirmation on Home view
+      if (target.closest("#show-reset-confirm-btn")) {
+        const container = document.getElementById("reset-container");
+        if (container) {
+          container.innerHTML = `
+            <div class="inline-flex items-center gap-2 bg-rose-950/90 border border-rose-400/50 px-3 py-1.5 rounded-xl">
+              <span class="text-xs text-rose-100 font-semibold">Reset progress?</span>
+              <button type="button" id="confirm-reset-progress-btn" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">Yes</button>
+              <button type="button" id="cancel-reset-progress-btn" class="px-2.5 py-1 rounded-lg bg-white/10 hover:bg-white/20 text-white text-xs font-bold">No</button>
+            </div>
+          `;
+        }
+        return;
+      }
+      if (target.closest("#cancel-reset-progress-btn")) {
+        render();
+        return;
+      }
+      if (target.closest("#confirm-reset-progress-btn")) {
+        resetAllProgress();
+        return;
+      }
+    });
+
+    document.getElementById("app-main").addEventListener("input", (e) => {
       const input = e.target;
       if (!(input instanceof HTMLInputElement)) return;
       if (input.id === "leaderboard-search-input") {
@@ -3184,10 +3474,6 @@
           const len = updated.value.length;
           updated.setSelectionRange(len, len);
         }
-      } else if (input.id === "custom-delta-input") {
-        state.customDeltaInput = input.value;
-      } else if (input.id === "set-score-input") {
-        state.setScoreInput = input.value;
       }
     });
 
